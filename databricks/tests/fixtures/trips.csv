@@ -1,0 +1,4 @@
+started_at,ended_at,duration,start_station_id,start_station_name,start_station_description,start_station_latitude,start_station_longitude,end_station_id,end_station_name,end_station_description,end_station_latitude,end_station_longitude
+2026-08-31 22:00:13.632000+00:00,2026-08-31 22:14:00.905000+00:00,827,623,7. juni-plassen,langs Henrik Ibsens gate,59.91508,10.730589,735,Oslo Hospital,ved trikkestoppet,59.903213,10.767344
+2026-08-31 22:00:46.605000+00:00,2026-08-31 22:14:10.951000+00:00,804,623,7. juni-plassen,langs Henrik Ibsens gate,59.91508,10.730589,735,Oslo Hospital,ved trikkestoppet,59.903213,10.767344
+2026-08-31 22:00:51.481000+00:00,2026-08-31 22:05:37.185000+00:00,286,1023,Professor Aschehougs plass,ved Kristian IVs gate,59.914767,10.740971,576,Dronningens gate,sør for Karl Johan,59.911392,10.747282

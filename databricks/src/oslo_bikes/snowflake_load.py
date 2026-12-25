@@ -43,8 +43,21 @@ STATION_COLUMNS = (
     "ingested_at",
     "loaded_at",
 )
+TRIP_COLUMNS = (
+    "trip_key",
+    "started_at",
+    "ended_at",
+    "duration_seconds",
+    "start_station_id",
+    "start_station_name",
+    "end_station_id",
+    "end_station_name",
+    "ingested_at",
+    "loaded_at",
+)
 STATUS_TABLE = "STATION_STATUS"
 STATION_TABLE = "STATION_INFORMATION"
+TRIP_TABLE = "TRIPS"
 
 # connector option -> environment variable (the secret key is the same name, lower case)
 _OPTION_SOURCES = {
@@ -103,3 +116,24 @@ def run_load(
     )
     stations = prepare(spark.read.table(config.silver_stations), STATION_COLUMNS)
     write_to_snowflake(stations, STATION_TABLE, options, source_format)
+
+
+def run_load_trips(
+    spark: SparkSession,
+    config: PipelineConfig,
+    options: dict[str, str],
+    source_format: str = DEFAULT_FORMAT,
+) -> None:
+    """Load silver trips not yet sent. At least once, like the status load."""
+
+    def load(batch, _batch_id):
+        write_to_snowflake(prepare(batch, TRIP_COLUMNS), TRIP_TABLE, options, source_format)
+
+    (
+        spark.readStream.table(config.silver_trips)
+        .writeStream.foreachBatch(load)
+        .option("checkpointLocation", config.checkpoint("snowflake_trips"))
+        .trigger(availableNow=True)
+        .start()
+        .awaitTermination()
+    )

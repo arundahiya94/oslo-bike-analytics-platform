@@ -11,13 +11,21 @@ if src_path not in sys.path:
 
 from pyspark import cloudpickle
 
+import oslo_bikes.bronze
 import oslo_bikes.config
 import oslo_bikes.silver
 import oslo_bikes.snowflake_load
+import oslo_bikes.trips
 
 # foreachBatch functions run in a separate Python process that may not see
 # `src_path`, so ship these modules with the function instead of by import.
-for module in (oslo_bikes.config, oslo_bikes.silver, oslo_bikes.snowflake_load):
+for module in (
+    oslo_bikes.bronze,
+    oslo_bikes.config,
+    oslo_bikes.silver,
+    oslo_bikes.snowflake_load,
+    oslo_bikes.trips,
+):
     cloudpickle.register_pickle_by_value(module)
 
 # COMMAND ----------

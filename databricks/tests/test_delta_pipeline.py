@@ -6,9 +6,9 @@ Skipped on Windows without HADOOP_HOME; runs on Linux in CI.
 import uuid
 
 import pytest
-from conftest import CAN_USE_FILES, fixture_text
+from conftest import CAN_USE_FILES, fixture_csv, fixture_text
 
-from oslo_bikes import bronze, gbfs, silver
+from oslo_bikes import bronze, gbfs, silver, trips
 from oslo_bikes.config import FEEDS, PipelineConfig
 
 pytestmark = pytest.mark.skipif(not CAN_USE_FILES, reason="Spark file I/O needs HADOOP_HOME on Windows")
@@ -43,3 +43,15 @@ def test_reruns_and_replayed_payloads_add_no_duplicates(spark, config):
     assert spark.table(config.silver_status).count() == 3
     assert spark.table(config.silver_stations).count() == 3
     assert spark.table(config.silver_rejects).count() == 0
+
+
+def test_the_same_trips_in_a_second_file_add_nothing(spark, config, tmp_path):
+    folder = tmp_path / "landing" / "trips"
+    folder.mkdir(parents=True)
+    for name in ("first.csv", "second.csv"):
+        (folder / name).write_text(fixture_csv(), encoding="utf-8")
+        trips.run_bronze_trips(spark, config)
+        trips.run_silver_trips(spark, config)
+
+    assert spark.table(config.bronze_table("trips")).count() == 6
+    assert spark.table(config.silver_trips).count() == 3

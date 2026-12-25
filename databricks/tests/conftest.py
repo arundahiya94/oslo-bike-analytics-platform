@@ -41,6 +41,10 @@ def fixture_text(name: str) -> str:
     return (FIXTURES / f"{name}.json").read_text(encoding="utf-8")
 
 
+def fixture_csv() -> str:
+    return (FIXTURES / "trips.csv").read_text(encoding="utf-8")
+
+
 @pytest.fixture
 def bronze(spark):
     """Build a bronze-shaped DataFrame from (payload, ingested_at, source_file) tuples."""

@@ -48,5 +48,9 @@ class PipelineConfig:
         return self.table("silver_stations")
 
     @property
+    def silver_trips(self) -> str:
+        return self.table("silver_trips")
+
+    @property
     def silver_rejects(self) -> str:
         return self.table("silver_rejects")

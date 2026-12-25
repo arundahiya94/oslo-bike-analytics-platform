@@ -15,7 +15,11 @@ def ddl_columns(table: str) -> tuple[str, ...]:
 
 @pytest.mark.parametrize(
     "table, columns",
-    [(load.STATUS_TABLE, load.STATUS_COLUMNS), (load.STATION_TABLE, load.STATION_COLUMNS)],
+    [
+        (load.STATUS_TABLE, load.STATUS_COLUMNS),
+        (load.STATION_TABLE, load.STATION_COLUMNS),
+        (load.TRIP_TABLE, load.TRIP_COLUMNS),
+    ],
 )
 def test_column_order_matches_the_snowflake_tables(table, columns):
     # The connector maps appended columns by position.

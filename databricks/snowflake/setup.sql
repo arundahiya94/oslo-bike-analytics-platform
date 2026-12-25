@@ -50,6 +50,19 @@ CREATE TABLE IF NOT EXISTS OSLO.RAW.STATION_INFORMATION (
   loaded_at           TIMESTAMP_NTZ
 );
 
+CREATE TABLE IF NOT EXISTS OSLO.RAW.TRIPS (
+  trip_key            VARCHAR,
+  started_at          TIMESTAMP_NTZ,
+  ended_at            TIMESTAMP_NTZ,
+  duration_seconds    INTEGER,
+  start_station_id    VARCHAR,
+  start_station_name  VARCHAR,
+  end_station_id      VARCHAR,
+  end_station_name    VARCHAR,
+  ingested_at         TIMESTAMP_NTZ,
+  loaded_at           TIMESTAMP_NTZ
+);
+
 -- Roles: the loader writes RAW, dbt reads RAW and builds models, the dashboard reads marts.
 CREATE ROLE IF NOT EXISTS OSLO_LOADER;
 CREATE ROLE IF NOT EXISTS OSLO_TRANSFORMER;
@@ -66,7 +79,7 @@ GRANT USAGE ON DATABASE OSLO TO ROLE OSLO_LOADER;
 GRANT USAGE ON DATABASE OSLO TO ROLE OSLO_TRANSFORMER;
 GRANT USAGE ON DATABASE OSLO TO ROLE OSLO_REPORTER;
 
--- Loader: append to the two RAW tables. CREATE STAGE is for the connector's temporary stage.
+-- Loader: append to the RAW tables. CREATE STAGE is for the connector's temporary stage.
 GRANT USAGE, CREATE STAGE ON SCHEMA OSLO.RAW TO ROLE OSLO_LOADER;
 GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA OSLO.RAW TO ROLE OSLO_LOADER;
 
