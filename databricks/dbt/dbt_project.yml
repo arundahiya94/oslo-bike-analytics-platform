@@ -12,6 +12,10 @@ vars:
   lookback_hours: 3
   # Optional cap on RAW.loaded_at, used by the benchmark to freeze the input data.
   max_loaded_at: null
+  # Trips: days before the newest trip that an incremental run re-reads.
+  trip_lookback_days: 3
+  # Optional cap on trip start time, used by the trips benchmark.
+  max_started_at: null
 
 models:
   oslo_bikes:

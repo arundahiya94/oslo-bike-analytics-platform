@@ -28,3 +28,15 @@ models:
         tests: [not_null]
       - name: lon
         tests: [not_null]
+
+  - name: stg_trips
+    description: "De-duplicated historical trips."
+    columns:
+      - name: trip_key
+        tests: [not_null, unique]
+      - name: started_at
+        tests: [not_null]
+      - name: start_station_id
+        tests: [not_null]
+      - name: end_station_id
+        tests: [not_null]

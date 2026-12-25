@@ -12,5 +12,7 @@ sources:
           loaded_at_field: loaded_at
           freshness:
             warn_after: {count: 2, period: hour}
+      - name: trips
+        description: "Historical rides, loaded by hand from the trip CSV files."
       - name: station_information
         description: "A snapshot of the station dimension, appended on every load."

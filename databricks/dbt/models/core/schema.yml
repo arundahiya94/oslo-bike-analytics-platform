@@ -29,3 +29,11 @@ models:
                 severity: warn
       - name: report_date
         tests: [not_null]
+
+  - name: fct_trips
+    description: "Incremental fact: one row per ride."
+    columns:
+      - name: trip_key
+        tests: [not_null, unique]
+      - name: start_date
+        tests: [not_null]

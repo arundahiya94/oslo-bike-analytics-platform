@@ -10,7 +10,10 @@ Each repeat:
 
 Both timed runs end with the same input. Results go to docs/benchmarks/<timestamp>/.
 
-    python scripts/benchmark_dbt.py --repeats 5 --delta-hours 24
+    python scripts/benchmark_dbt.py --dataset status --repeats 5
+    python scripts/benchmark_dbt.py --dataset trips --repeats 5
+
+For trips the split is by ride start time, not load time.
 """
 
 from __future__ import annotations
@@ -30,7 +33,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DBT_DIR = ROOT / "databricks" / "dbt"
-MODELS = ("fct_station_availability", "mart_station_hourly")
+# What each benchmark builds, and the column that splits "already loaded" from "new".
+DATASETS = {
+    "status": {
+        "models": ("fct_station_availability", "mart_station_hourly"),
+        "source": "raw.station_status",
+        "staging": "staging.stg_station_status",
+        "fact": "core.fct_station_availability",
+        "time_column": "loaded_at",
+        "cap_var": "max_loaded_at",
+        "delta_hours": 24,
+    },
+    # History arrives in one load, so trips are split by ride start time instead.
+    "trips": {
+        "models": ("fct_trips", "mart_station_demand_hourly"),
+        "source": "raw.trips",
+        "staging": "staging.stg_trips",
+        "fact": "core.fct_trips",
+        "time_column": "started_at",
+        "cap_var": "max_started_at",
+        "delta_hours": 24 * 7,
+    },
+}
 
 logger = logging.getLogger("benchmark")
 
@@ -146,14 +170,19 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--delta-hours", type=float, default=24, help="size of the new-data increment")
+    parser.add_argument("--dataset", choices=DATASETS, default="status")
+    parser.add_argument("--delta-hours", type=float, help="size of the new-data increment")
     parser.add_argument("--dbt", default=os.getenv("DBT_EXECUTABLE") or shutil.which("dbt"))
     args = parser.parse_args()
     if not args.dbt:
         parser.error("dbt not found: activate its environment or pass --dbt")
 
+    dataset = DATASETS[args.dataset]
+    delta_hours = args.delta_hours or dataset["delta_hours"]
+    cap = dataset["cap_var"]
+
     started_at = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out_dir = ROOT / "docs" / "benchmarks" / started_at
+    out_dir = ROOT / "docs" / "benchmarks" / f"{started_at}-{args.dataset}"
     out_dir.mkdir(parents=True)
     logging.basicConfig(
         level=logging.INFO,
@@ -163,16 +192,16 @@ def main() -> None:
     logging.getLogger("snowflake").setLevel(logging.WARNING)
 
     connection = connect()
-    asof = scalar(connection, "select max(loaded_at) from raw.station_status")
+    asof = scalar(connection, f"select max({dataset['time_column']}) from {dataset['source']}")
     if asof is None:
-        raise SystemExit("RAW.STATION_STATUS is empty: run the pipeline first")
-    cutoff = asof - timedelta(hours=args.delta_hours)
+        raise SystemExit(f"{dataset['source']} is empty: run the pipeline first")
+    cutoff = asof - timedelta(hours=delta_hours)
 
-    count_sql = "select count(*) from staging.stg_station_status where loaded_at <= %s"
-    models = ["-s", *MODELS]
+    count_sql = f"select count(*) from {dataset['staging']} where {dataset['time_column']} <= %s"
+    models = ["-s", *dataset["models"]]
     # Creates the views and tables the timed runs depend on.
-    with_parents = ["-s", *(f"+{model}" for model in MODELS)]
-    run_dbt(args.dbt, ["--full-refresh", *with_parents], {"max_loaded_at": str(asof)})
+    with_parents = ["-s", *(f"+{model}" for model in dataset["models"])]
+    run_dbt(args.dbt, ["--full-refresh", *with_parents], {cap: str(asof)})
     baseline_rows = scalar(connection, count_sql, (str(cutoff),))
     total_rows = scalar(connection, count_sql, (str(asof),))
     if not 0 < baseline_rows < total_rows:
@@ -184,18 +213,19 @@ def main() -> None:
     rows: list[dict] = []
     fact_counts = set()
     for repeat in range(1, args.repeats + 1):
-        run_dbt(args.dbt, ["--full-refresh", *models], {"max_loaded_at": str(cutoff)})
+        run_dbt(args.dbt, ["--full-refresh", *models], {cap: str(cutoff)})
         for mode, extra in (("incremental", []), ("full_refresh", ["--full-refresh"])):
-            wall = run_dbt(args.dbt, [*extra, *models], {"max_loaded_at": str(asof)})
+            wall = run_dbt(args.dbt, [*extra, *models], {cap: str(asof)})
             rows += model_results(repeat, mode, wall)
-            fact_counts.add(scalar(connection, "select count(*) from core.fct_station_availability"))
+            fact_counts.add(scalar(connection, f"select count(*) from {dataset['fact']}"))
 
     context = {
         "started_at": started_at,
+        "dataset": args.dataset,
         "warehouse": os.getenv("SNOWFLAKE_WAREHOUSE", "OSLO_WH"),
         "warehouse_size": warehouse_size(connection, os.getenv("SNOWFLAKE_WAREHOUSE", "OSLO_WH")),
         "frozen_asof_utc": str(asof),
-        "delta_hours": args.delta_hours,
+        "delta_hours": delta_hours,
         "source_rows_before_cutoff": baseline_rows,
         "source_rows_total": total_rows,
         "new_rows_in_increment": total_rows - baseline_rows,

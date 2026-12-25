@@ -16,3 +16,13 @@ models:
         tests: [not_null]
       - name: report_date
         tests: [not_null]
+
+  - name: mart_station_demand_hourly
+    description: "Incremental: departures, arrivals and net flow per station, local date and hour."
+    columns:
+      - name: station_hour_key
+        tests: [not_null, unique]
+      - name: departures
+        tests: [not_null]
+      - name: arrivals
+        tests: [not_null]
