@@ -87,7 +87,7 @@ Databricks version. Every figure here comes from a committed file or stays TBD.
 | Parsing, validation, de-duplication (live feeds and trips) | Unit tests on local Spark |
 | Dashboard live page | Run locally against the live feed |
 | Dashboard history pages | Automated tests with synthetic rows |
-| Bronze stream and Delta MERGE | Test written; it runs on Linux (CI) and has not run yet |
+| Bronze stream and Delta MERGE | Test on local Delta tables, run in CI on Linux; not run on Databricks |
 | dbt models | `dbt parse` only |
 | Notebooks, job definition, Snowflake setup and load, benchmark script | Not run |
 
