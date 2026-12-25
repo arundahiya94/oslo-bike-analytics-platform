@@ -1,0 +1,5 @@
+streamlit>=1.50,<2
+pandas
+pyarrow
+requests
+snowflake-connector-python
