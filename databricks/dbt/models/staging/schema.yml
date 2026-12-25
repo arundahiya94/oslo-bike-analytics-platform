@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: stg_station_status
+    description: "De-duplicated station status snapshots."
+    columns:
+      - name: status_key
+        description: "Hash of station_id and reported_at."
+        tests: [not_null, unique]
+      - name: station_id
+        tests: [not_null]
+      - name: reported_at
+        description: "When the station reported, in UTC."
+        tests: [not_null]
+      - name: num_bikes_available
+        tests: [not_null]
+      - name: num_docks_available
+        tests: [not_null]
+
+  - name: stg_station_information
+    description: "Current metadata, one row per station."
+    columns:
+      - name: station_id
+        tests: [not_null, unique]
+      - name: station_name
+        tests: [not_null]
+      - name: lat
+        tests: [not_null]
+      - name: lon
+        tests: [not_null]

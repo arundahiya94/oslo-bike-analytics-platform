@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: mart_station_hourly
+    description: "Incremental: average availability per station, local date and hour."
+    columns:
+      - name: station_hour_key
+        tests: [not_null, unique]
+      - name: station_id
+        tests: [not_null]
+
+  - name: mart_station_daily
+    description: "Availability and uptime per station per local day."
+    columns:
+      - name: station_id
+        tests: [not_null]
+      - name: report_date
+        tests: [not_null]

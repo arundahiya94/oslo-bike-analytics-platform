@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: dim_stations
+    description: "Station dimension (current attributes)."
+    columns:
+      - name: station_id
+        tests: [not_null, unique]
+
+  - name: dim_date
+    description: "Calendar dimension."
+    columns:
+      - name: date_day
+        tests: [not_null, unique]
+
+  - name: fct_station_availability
+    description: "Incremental fact: one row per station per reported time."
+    columns:
+      - name: status_key
+        tests: [not_null, unique]
+      - name: station_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_stations')
+                field: station_id
+              config:
+                severity: warn
+      - name: report_date
+        tests: [not_null]

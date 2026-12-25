@@ -1,0 +1,14 @@
+# Holds no credentials: every value comes from the environment (see ../.env.example).
+oslo_bikes:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_DBT_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_DBT_PASSWORD') }}"
+      role: OSLO_TRANSFORMER
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'OSLO_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'OSLO') }}"
+      schema: STAGING
+      threads: 4
