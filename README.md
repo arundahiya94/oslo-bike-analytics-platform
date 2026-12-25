@@ -21,11 +21,13 @@ flowchart LR
     R -->|dbt| M[(staging, core, marts)]
     M --> D[Streamlit dashboard]
     H[Trip CSV files] -->|upload| V
+    H -->|build_insights.py| D
     E -->|live map only, not stored| D
 ```
 
 A scheduled Databricks job runs the steps from the poller to the connector as a micro-batch. Trip history is
-loaded separately by hand. dbt and the
+loaded separately by hand. The dashboard's history pages currently
+read summary tables built from the CSV files, not the warehouse. dbt and the
 dashboard run outside Databricks.
 
 ### GCP version
@@ -85,8 +87,7 @@ Databricks version. Every figure here comes from a committed file or stays TBD.
 |---|---|
 | Entur feeds, poller | Run locally against the live feed |
 | Parsing, validation, de-duplication (live feeds and trips) | Unit tests on local Spark |
-| Dashboard live page | Run locally against the live feed |
-| Dashboard history pages | Automated tests with synthetic rows |
+| Dashboard | Run locally on the trip files and the live feed; calculations have unit tests |
 | Bronze stream and Delta MERGE | Test on local Delta tables, run in CI on Linux; not run on Databricks |
 | dbt models | `dbt parse` only |
 | Notebooks, job definition, Snowflake setup and load, benchmark script | Not run |

@@ -12,7 +12,7 @@ dbt and shown in a Streamlit dashboard. Built in December 2026.
 | `src/oslo_bikes/` | Poller, bronze, silver, Snowflake load |
 | `notebooks/` | Connectivity probe, the three job tasks, the trip history load |
 | `databricks.yml` | Asset bundle: the scheduled job |
-| `scripts/` | Fallback uploader, dbt benchmark, snapshot export |
+| `scripts/` | Fallback uploader, dbt benchmark, snapshot export, dashboard summary tables |
 | `snowflake/setup.sql` | Warehouse, resource monitor, tables, roles, users |
 | `dbt/` | Staging views, `dim_stations`, `dim_date`, incremental fact, marts |
 | `dashboard/` | Streamlit app |
@@ -103,7 +103,7 @@ The hourly schedule is deployed paused. Unpause it in the Jobs page once a manua
 ### 5. Trip history (one-off)
 
 Download the monthly trip CSV files from Oslo City Bike's open data pages into `data/trips/` (ignored by git),
-then upload them to the landing volume and run `notebooks/04_load_trips`:
+named `YYYY_MM.csv` so that years do not overwrite each other, then upload them to the landing volume and run `notebooks/04_load_trips`:
 
 ```bash
 databricks fs cp --recursive data/trips dbfs:/Volumes/workspace/oslo_bikes/landing/trips
@@ -152,13 +152,30 @@ See [docs/benchmarks](../docs/benchmarks/README.md) for the method and output fi
 ### 8. Dashboard
 
 ```bash
-python scripts/export_snapshot.py      # optional: keeps the app working without Snowflake
+python scripts/build_insights.py       # summary tables from data/trips, data/landing and Open-Meteo
 streamlit run dashboard/app.py
 ```
 
-The live page needs no account. The other pages read a snapshot if one exists, otherwise Snowflake. Without
-either, the Trips page computes from the files in `data/trips/` and says so. To host it on
-[Streamlit Community Cloud](https://share.streamlit.io), set the main file to `databricks/dashboard/app.py`.
+`build_insights.py` writes `dashboard/insights/`, which is committed so a hosted copy needs no raw files. Rerun it
+after adding trip files or collecting more snapshots. These figures are computed with pandas, not by the Spark and
+dbt pipeline, and the app says so. The "Right now" page reads the live feed.
+
+| Sign in | Password | Sees |
+|---|---|---|
+| `viewer` | `viewer` | Summary, demand, weather, stations, routes, right now, reliability |
+| `admin` | `root` | The same, plus the pipeline page |
+
+The login is a prototype gate, not real security: the demo passwords are public and so is all the data.
+`DASHBOARD_ADMIN_PASSWORD` and `DASHBOARD_VIEWER_PASSWORD` replace them. Users are kept in a local SQLite file
+that git ignores.
+
+- **Reliability** ranks stations only once there are 48 hours of collected snapshots across 2 days.
+- With a Snowflake connection or `python scripts/export_snapshot.py`, it also shows uptime from the dbt marts.
+- To host on [Streamlit Community Cloud](https://share.streamlit.io), set the main file to
+  `databricks/dashboard/app.py`.
+
+Data sources: Oslo City Bike trip data and the Entur GBFS feed; weather by
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 
 ## Fallback if Databricks cannot reach Entur
 

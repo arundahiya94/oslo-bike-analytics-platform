@@ -25,6 +25,7 @@ flowchart TB
 
     MARTS --> SNAP[(Parquet snapshot)]
     MARTS --> APP[Streamlit dashboard]
+    CSV -->|build_insights.py| SUM[(summary tables)] --> APP
     SNAP --> APP
     E -->|live map only, not stored| APP
 ```
