@@ -168,7 +168,7 @@ def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from snowflake_client import connect, scalar
 
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--dataset", choices=DATASETS, default="status")
     parser.add_argument("--delta-hours", type=float, help="size of the new-data increment")

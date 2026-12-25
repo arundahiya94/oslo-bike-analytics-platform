@@ -45,7 +45,7 @@ def main() -> None:
     except ImportError:
         pass
 
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--polls", type=int, default=1)
     parser.add_argument("--interval", type=int, default=60, help="seconds between status polls")
     parser.add_argument("--catalog", default="workspace")
