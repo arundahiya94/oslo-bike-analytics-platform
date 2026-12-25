@@ -187,3 +187,29 @@ logs/
 
 #Ignore unwanted folder
 /demo_test
+
+# --- databricks/ ---
+.venv*/
+.env.*
+!.env.example
+.databricks/
+.databrickscfg
+.streamlit/secrets.toml
+*.pem
+*.p8
+*.key
+# local pipeline data and Spark output
+databricks/data/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Exceptions to the broad *.json and *.log rules above
+!databricks/tests/fixtures/*.json
+!databricks/dashboard/snapshot/*.json
+!docs/benchmarks/**
+
+# dbt anonymous id, and any profiles file outside the env_var-only one
+.user.yml
+profiles.yml
+!databricks/dbt/profiles.yml
