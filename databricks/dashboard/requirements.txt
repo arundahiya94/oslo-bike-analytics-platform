@@ -1,5 +1,7 @@
-streamlit>=1.50,<2
+streamlit>=1.69,<2
 pandas
 pyarrow
 requests
 snowflake-connector-python
+altair
+pydeck
