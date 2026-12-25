@@ -213,3 +213,7 @@ derby.log
 .user.yml
 profiles.yml
 !databricks/dbt/profiles.yml
+
+# Dashboard: local login database, and the committed summary tables
+*.db
+!databricks/dashboard/insights/*.json

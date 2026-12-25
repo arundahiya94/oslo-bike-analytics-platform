@@ -4,95 +4,119 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import streamlit as st
-from conftest import fixture_csv, fixture_text
+from conftest import fixture_text
 from streamlit.testing.v1 import AppTest
 
+import build_insights
 import data
-from oslo_bikes import gbfs
+from oslo_bikes import gbfs, trips
 
 APP = str(Path(__file__).parents[1] / "dashboard" / "app.py")
+PAGES = ["summary", "demand", "weather_calendar", "stations", "routes", "now", "reliability", "pipeline"]
+STATIONS = [
+    s["station_id"].split(":")[-1] for s in json.loads(fixture_text("station_status"))["data"]["stations"]
+]
+
+
+def synthetic_csv(path: Path, start: str, days: int) -> None:
+    """Made-up rides between the fixture stations, for tests only; never shown as results."""
+    rows = []
+    for offset, day in enumerate(pd.date_range(start, periods=days, tz="UTC")):
+        for n, hour in enumerate((6, 7, 7, 13, 15, 15, 22)):
+            begun = day + pd.Timedelta(hours=hour, minutes=offset % 50)
+            origin, target = STATIONS[n % 3], STATIONS[(n + 1 + offset) % 3]
+            rows.append(
+                [begun, begun + pd.Timedelta(minutes=8), 480]
+                + [origin, f"Station {origin}", "", 59.91, 10.75]
+                + [target, f"Station {target}", "", 59.92, 10.76]
+            )
+    pd.DataFrame(rows, columns=trips.CSV_COLUMNS).to_csv(path, index=False)
+
+
+def fake_weather(start, end):
+    dates = pd.date_range(start, end)
+    return pd.DataFrame(
+        {
+            "date": dates,
+            "temperature": [10 + (i % 9) for i in range(len(dates))],
+            "precipitation": [(0, 2, 9)[i % 3] for i in range(len(dates))],
+            "wind": [(3, 5, 8)[i % 3] for i in range(len(dates))],
+        }
+    )
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    root = tmp_path_factory.mktemp("built")
+    (root / "trips").mkdir()
+    synthetic_csv(root / "trips" / "2025_03.csv", "2025-03-01", 60)
+    synthetic_csv(root / "trips" / "2026_03.csv", "2026-03-01", 60)
+    gbfs.poll(gbfs.write_to_directory(str(root / "landing")), fetch=fixture_text)
+    meta = build_insights.build(root / "trips", root / "landing", root / "insights", fake_weather)
+    assert meta["trips"] == 2 * 60 * 7
+    return root / "insights"
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch, tmp_path):
-    """No network, no Snowflake and no real snapshot."""
+def offline(monkeypatch, tmp_path, built):
+    """No network, no Snowflake, no real data."""
     st.cache_data.clear()
     monkeypatch.setattr(gbfs, "fetch_feed", fixture_text)
+    monkeypatch.setenv("DASHBOARD_INSIGHTS_DIR", str(built))
     monkeypatch.setenv("DASHBOARD_SNAPSHOT_DIR", str(tmp_path))
-    monkeypatch.setenv("DASHBOARD_TRIPS_DIR", str(tmp_path / "trips"))
-    monkeypatch.delenv("DASHBOARD_SOURCE", raising=False)
-    monkeypatch.delenv("SNOWFLAKE_ACCOUNT", raising=False)
+    monkeypatch.setenv("DASHBOARD_USERS_DB", str(tmp_path / "users.db"))
+    for name in ("DASHBOARD_SOURCE", "SNOWFLAKE_ACCOUNT", "DASHBOARD_ADMIN_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
     return tmp_path
 
 
-def open_page(name):
-    app = AppTest.from_file(APP, default_timeout=60).run()
-    app.sidebar.radio[0].set_value(name).run()
-    assert not app.exception
+def sign_in(username, password):
+    app = AppTest.from_file(APP, default_timeout=90).run()
+    app.text_input[0].set_value(username)
+    app.text_input[1].set_value(password)
+    app.button[0].click().run()
     return app
 
 
-def write_snapshot(folder):
-    """Synthetic rows for tests only; never shown as results."""
-    pd.DataFrame(
-        [("s1", "One", "2026-01-01", 10, 1.0, 0.5, "2026-01-01 10:00")],
-        columns=[
-            "station_id", "station_name", "report_date", "snapshot_count",
-            "uptime_share", "availability_share", "last_reported_at",
-        ],
-    ).to_parquet(folder / "daily.parquet")
-    pd.DataFrame(
-        [("s1", "2026-01-01", 8, 10, 0.5, 2.0)],
-        columns=[
-            "station_id", "report_date", "report_hour", "snapshot_count",
-            "share_with_bikes", "avg_bikes_available",
-        ],
-    ).to_parquet(folder / "hourly.parquet")
-    (folder / "meta.json").write_text(json.dumps({"exported_at": "2026-01-02T00:00:00+00:00"}))
+def test_nothing_is_shown_before_signing_in():
+    app = AppTest.from_file(APP, default_timeout=90).run()
+    assert [t.value for t in app.title] == ["Sign in"]
+    assert not app.metric
 
 
-def test_live_page_shows_the_feed():
-    app = open_page("Live map")
-    assert app.metric[0].value == "3"
+def test_wrong_password_is_refused():
+    app = sign_in("admin", "nope")
+    assert app.error[0].value == "Wrong user name or password."
+    assert "role" not in app.session_state
 
 
-@pytest.mark.parametrize("page", ["By hour", "By station", "Freshness"])
-def test_history_pages_say_when_there_is_no_data(page):
-    assert "No historical data yet" in open_page(page).info[0].value
-
-
-@pytest.mark.parametrize("page", ["By hour", "By station", "Freshness"])
-def test_history_pages_render_a_snapshot(page, offline):
-    write_snapshot(offline)
-    app = open_page(page)
+@pytest.mark.parametrize("page", PAGES)
+def test_every_page_renders_for_the_admin(page):
+    app = sign_in("admin", "root")
+    app.switch_page(f"app_pages/{page}.py").run()
+    assert not app.exception
     assert not app.error
-    assert app.caption[0].value.startswith("Snapshot exported")
 
 
-def test_trips_page_says_when_there_is_no_data():
-    assert "No trip data yet" in open_page("Trips").info[0].value
+@pytest.mark.parametrize("page", ["summary", "demand", "reliability"])
+def test_pages_say_when_the_tables_are_not_built(page, monkeypatch, tmp_path):
+    monkeypatch.setenv("DASHBOARD_INSIGHTS_DIR", str(tmp_path / "missing"))
+    app = sign_in("viewer", "viewer")
+    app.switch_page(f"app_pages/{page}.py").run()
+    assert not app.exception
+    assert "build_insights" in app.info[0].value
 
 
-def test_trips_page_reads_local_files(offline):
-    (offline / "trips").mkdir()
-    (offline / "trips" / "sample.csv").write_text(fixture_csv(), encoding="utf-8")
-
-    app = open_page("Trips")
-
-    assert app.metric[0].value == "3"
-    assert app.caption[0].value.startswith("Computed from local trip files")
+def test_viewer_cannot_open_the_pipeline_page():
+    app = sign_in("viewer", "viewer")
+    with pytest.raises(ValueError, match="Could not find a navigation page"):
+        app.switch_page("app_pages/pipeline.py")
 
 
-def test_local_demand_counts_both_ends_in_oslo_time(offline):
-    (offline / "trips").mkdir()
-    (offline / "trips" / "sample.csv").write_text(fixture_csv(), encoding="utf-8")
-
-    frames = data.local_demand()
-
-    by_hour = frames["demand_station_hour"]
-    assert by_hour["departures"].sum() == by_hour["arrivals"].sum() == 3
-    # 22:00 UTC on 31 August is 00:00 on 1 September in Oslo
-    assert str(frames["demand_day"]["report_date"].iloc[0]) == "2026-09-01"
+def test_admin_sees_the_pipeline_page():
+    app = sign_in("admin", "root")
+    app.switch_page("app_pages/pipeline.py").run()
+    assert "Rows read" in [m.label for m in app.metric]
 
 
 def test_shares_are_weighted_by_snapshot_count():
