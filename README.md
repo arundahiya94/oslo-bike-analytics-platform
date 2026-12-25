@@ -76,7 +76,7 @@ Databricks version. Every figure here comes from a committed file or stays TBD.
 
 ## Notes on honesty
 
-- The Databricks version was built in December 2026, after the GCP version.
+- The Databricks version was re-built in December 2026, after the GCP version.
 - It is a **scheduled micro-batch** (`Trigger.AvailableNow`), not an always-on stream. Databricks serverless
   compute does not support continuous or processing-time triggers.
 - **Not yet run on Databricks or Snowflake.** No cloud run has happened so far.
