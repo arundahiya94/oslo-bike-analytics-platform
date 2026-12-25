@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import streamlit as st
@@ -15,12 +16,16 @@ for path in (str(HERE), str(HERE.parent / "src")):
 import data  # noqa: E402
 from oslo_bikes import gbfs  # noqa: E402
 
+REFRESH_SECONDS = 60
 
-@st.cache_data(ttl=60)
-def live() -> object:
-    return data.live_stations(
+
+# The cache expires just before the next timed rerun, so every tick fetches again.
+@st.cache_data(ttl=REFRESH_SECONDS - 5)
+def live() -> tuple[object, datetime]:
+    stations = data.live_stations(
         gbfs.fetch_feed("station_status"), gbfs.fetch_feed("station_information")
     )
+    return stations, datetime.now(UTC)
 
 
 @st.cache_data(ttl=600)
@@ -28,13 +33,15 @@ def history(source: str):
     return data.load_snapshot() if source == "snapshot" else data.load_snowflake()
 
 
+@st.fragment(run_every=REFRESH_SECONDS)
 def live_page() -> None:
     st.header("Live stations")
     try:
-        stations = live()
+        stations, fetched_at = live()
     except Exception as exc:  # the page should explain a feed outage, not crash
         st.error(f"Could not read the live feed: {exc}")
         return
+    st.caption(f"Fetched {fetched_at:%H:%M:%S} UTC. Refreshes every {REFRESH_SECONDS} seconds.")
     left, middle, right = st.columns(3)
     left.metric("Stations", len(stations))
     middle.metric("Bikes available", int(stations["num_bikes_available"].sum()))
