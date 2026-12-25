@@ -21,7 +21,7 @@ flowchart LR
     R -->|dbt| M[(staging, core, marts)]
     M --> D[Streamlit dashboard]
     H[Trip CSV files] -->|upload| V
-    E -->|live page| D
+    E -->|live map only, not stored| D
 ```
 
 A scheduled Databricks job runs the steps from the poller to the connector as a micro-batch. Trip history is
