@@ -16,7 +16,18 @@ TABLES = {
         "select station_id, report_date, report_hour, snapshot_count, share_with_bikes,"
         " avg_bikes_available from marts.mart_station_hourly"
     ),
+    # Trip marts are aggregated in the warehouse to keep the download small.
+    "demand_station_hour": (
+        "select station_id, max(station_name) as station_name, report_hour,"
+        " sum(departures) as departures, sum(arrivals) as arrivals"
+        " from marts.mart_station_demand_hourly group by station_id, report_hour"
+    ),
+    "demand_day": (
+        "select report_date, sum(departures) as departures"
+        " from marts.mart_station_demand_hourly group by report_date"
+    ),
 }
+TRIPS_DIR = Path(__file__).resolve().parents[1] / "data" / "trips"
 
 
 def snapshot_dir() -> Path:
@@ -44,7 +55,11 @@ def query(connection, sql: str) -> pd.DataFrame:
 def load_snapshot() -> tuple[dict[str, pd.DataFrame], str]:
     folder = snapshot_dir()
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    frames = {name: pd.read_parquet(folder / f"{name}.parquet") for name in TABLES}
+    frames = {
+        name: pd.read_parquet(folder / f"{name}.parquet")
+        for name in TABLES
+        if (folder / f"{name}.parquet").exists()
+    }
     return frames, f"Snapshot exported {meta['exported_at']}"
 
 
@@ -61,6 +76,59 @@ def load_snowflake() -> tuple[dict[str, pd.DataFrame], str]:
     )
     with connection:
         return {name: query(connection, sql) for name, sql in TABLES.items()}, "Live from Snowflake"
+
+
+def trips_dir() -> Path:
+    return Path(os.getenv("DASHBOARD_TRIPS_DIR") or TRIPS_DIR)
+
+
+def local_demand() -> dict[str, pd.DataFrame] | None:
+    """The demand tables computed straight from local trip files, or None if there are none.
+
+    For looking at the history before the pipeline has run. It skips the pipeline's
+    validation and de-duplication.
+    """
+    files = sorted(trips_dir().glob("*.csv"))
+    if not files:
+        return None
+    columns = [
+        "started_at",
+        "ended_at",
+        "start_station_id",
+        "start_station_name",
+        "end_station_id",
+        "end_station_name",
+    ]
+    trips = pd.concat(
+        [pd.read_csv(path, usecols=columns, dtype=str) for path in files], ignore_index=True
+    )
+    events = []
+    for time_column, side, measure in (
+        ("started_at", "start", "departures"),
+        ("ended_at", "end", "arrivals"),
+    ):
+        local = pd.to_datetime(trips[time_column], utc=True, format="ISO8601").dt.tz_convert("Europe/Oslo")
+        events.append(
+            pd.DataFrame(
+                {
+                    "station_id": trips[f"{side}_station_id"],
+                    "station_name": trips[f"{side}_station_name"],
+                    "report_date": local.dt.date,
+                    "report_hour": local.dt.hour,
+                    "departures": int(measure == "departures"),
+                    "arrivals": int(measure == "arrivals"),
+                }
+            )
+        )
+    events = pd.concat(events, ignore_index=True)
+    return {
+        "demand_station_hour": events.groupby(["station_id", "report_hour"], as_index=False).agg(
+            station_name=("station_name", "max"),
+            departures=("departures", "sum"),
+            arrivals=("arrivals", "sum"),
+        ),
+        "demand_day": events.groupby("report_date", as_index=False)["departures"].sum(),
+    }
 
 
 def weighted_share(frame: pd.DataFrame, by: list[str], column: str) -> pd.DataFrame:

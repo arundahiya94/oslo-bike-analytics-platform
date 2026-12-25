@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from conftest import fixture_text
+import streamlit as st
+from conftest import fixture_csv, fixture_text
 from streamlit.testing.v1 import AppTest
 
 import data
@@ -15,8 +16,10 @@ APP = str(Path(__file__).parents[1] / "dashboard" / "app.py")
 @pytest.fixture(autouse=True)
 def offline(monkeypatch, tmp_path):
     """No network, no Snowflake and no real snapshot."""
+    st.cache_data.clear()
     monkeypatch.setattr(gbfs, "fetch_feed", fixture_text)
     monkeypatch.setenv("DASHBOARD_SNAPSHOT_DIR", str(tmp_path))
+    monkeypatch.setenv("DASHBOARD_TRIPS_DIR", str(tmp_path / "trips"))
     monkeypatch.delenv("DASHBOARD_SOURCE", raising=False)
     monkeypatch.delenv("SNOWFLAKE_ACCOUNT", raising=False)
     return tmp_path
@@ -64,6 +67,32 @@ def test_history_pages_render_a_snapshot(page, offline):
     app = open_page(page)
     assert not app.error
     assert app.caption[0].value.startswith("Snapshot exported")
+
+
+def test_trips_page_says_when_there_is_no_data():
+    assert "No trip data yet" in open_page("Trips").info[0].value
+
+
+def test_trips_page_reads_local_files(offline):
+    (offline / "trips").mkdir()
+    (offline / "trips" / "sample.csv").write_text(fixture_csv(), encoding="utf-8")
+
+    app = open_page("Trips")
+
+    assert app.metric[0].value == "3"
+    assert app.caption[0].value.startswith("Computed from local trip files")
+
+
+def test_local_demand_counts_both_ends_in_oslo_time(offline):
+    (offline / "trips").mkdir()
+    (offline / "trips" / "sample.csv").write_text(fixture_csv(), encoding="utf-8")
+
+    frames = data.local_demand()
+
+    by_hour = frames["demand_station_hour"]
+    assert by_hour["departures"].sum() == by_hour["arrivals"].sum() == 3
+    # 22:00 UTC on 31 August is 00:00 on 1 September in Oslo
+    assert str(frames["demand_day"]["report_date"].iloc[0]) == "2026-09-01"
 
 
 def test_shares_are_weighted_by_snapshot_count():

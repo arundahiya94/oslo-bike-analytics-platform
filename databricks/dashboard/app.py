@@ -56,6 +56,11 @@ def live_page() -> None:
     )
 
 
+@st.cache_data(ttl=600)
+def local_demand():
+    return data.local_demand()
+
+
 def load_history():
     source = data.choose_source()
     if source is None:
@@ -111,11 +116,48 @@ def freshness_page() -> None:
     st.bar_chart(per_day, x="report_date", y="snapshot_count", y_label="Snapshots loaded")
 
 
+def trips_page() -> None:
+    st.header("Trip demand")
+    frames = None
+    source = data.choose_source()
+    if source is not None:
+        try:
+            loaded, label = history(source)
+        except Exception as exc:
+            st.error(f"Could not load data from {source}: {exc}")
+            return
+        if "demand_day" in loaded:
+            frames = loaded
+            st.caption(label)
+    if frames is None:
+        frames = local_demand()
+        if frames is None:
+            st.info("No trip data yet. Put trip CSV files in databricks/data/trips or run the pipeline.")
+            return
+        st.caption("Computed from local trip files, not from the pipeline.")
+
+    by_station_hour = frames["demand_station_hour"]
+    st.metric("Trips", f"{int(frames['demand_day']['departures'].sum()):,}")
+    st.subheader("Trips per day")
+    st.line_chart(frames["demand_day"], x="report_date", y="departures", x_label="Date", y_label="Trips")
+    st.subheader("Trips by hour of day")
+    by_hour = by_station_hour.groupby("report_hour", as_index=False)["departures"].sum()
+    st.bar_chart(by_hour, x="report_hour", y="departures", x_label="Hour (Oslo time)", y_label="Trips")
+    st.subheader("Stations")
+    stations = by_station_hour.groupby(["station_id", "station_name"], as_index=False)[
+        ["departures", "arrivals"]
+    ].sum()
+    stations["net_flow"] = stations["arrivals"] - stations["departures"]
+    st.caption("Negative net flow: more rides leave the station than arrive.")
+    st.dataframe(stations.drop(columns="station_id").sort_values("net_flow"), hide_index=True)
+
+
 PAGES = {
     "Live map": live_page,
     "By hour": hourly_page,
     "By station": uptime_page,
     "Freshness": freshness_page,
+    "Trips": trips_page,
 }
 
 st.set_page_config(page_title="Oslo bike availability", layout="wide")
