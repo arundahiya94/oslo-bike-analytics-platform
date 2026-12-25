@@ -1,17 +1,13 @@
-# Oslo Bike Data Platform (dbt + GCP + Spark)
+# GCP implementation (dbt + BigQuery + Dataproc + Pub/Sub)
 
-This repository contains an end-to-end analytics pipeline for Oslo Bysykkel (city bike) data.
-It ingests real-time GBFS feeds and historical trip CSVs into BigQuery, then builds curated dimensional models and marts with dbt.
+The first implementation of this project. The problem it solves, and how it compares with the
+Databricks implementation, are described in the [root README](../README.md).
 
-## What this project does
+The code is unchanged from before the repository was restructured. It was not re-run as part of the restructure.
 
-- Collects GBFS feeds (`station_status`, `station_information`) from Entur
-- Publishes feed payloads to Pub/Sub and archives raw JSON in Cloud Storage
-- Runs Spark jobs to load raw GBFS and historical trip data into BigQuery
-- Transforms raw data into staging, dimensions, facts, and marts using dbt
-- Produces analytics-ready tables for station availability, uptime, and trip metrics
+## Folder structure
 
-## Repository structure
+All paths below are relative to `gcp/`.
 
 - `src/` – Python ingestion/orchestration jobs
   - `api_to_bucket.py` – Cloud Function/Run entrypoint for feed fetch + Pub/Sub + GCS archive
@@ -84,9 +80,11 @@ It ingests real-time GBFS feeds and historical trip CSVs into BigQuery, then bui
 
 ## Local dbt workflow
 
-From repository root:
+From the `gcp/` folder:
 
 ```bash
+cd gcp
+pip install -r src/requirements.txt dbt-core dbt-bigquery
 dbt deps
 dbt run
 dbt test
@@ -103,4 +101,4 @@ dbt docs generate
 
 ## Dependencies
 
-Python runtime dependencies are listed in `src/requirements.txt`.
+Python runtime dependencies are listed in `gcp/src/requirements.txt`.
