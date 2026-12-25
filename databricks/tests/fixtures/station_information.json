@@ -1,0 +1,51 @@
+{
+  "last_updated": 1798199264,
+  "ttl": 15,
+  "version": "2.3",
+  "data": {
+    "stations": [
+      {
+        "station_id": "YOS:Station:1009",
+        "name": "Borgenveien",
+        "lat": 59.942742106473666,
+        "lon": 10.703833031254021,
+        "address": "Slemsdalsveien 70B",
+        "cross_street": "ved Holmenveien",
+        "is_virtual_station": false,
+        "capacity": 10,
+        "rental_uris": {
+          "android": "oslobysykkel://stations/1009",
+          "ios": "oslobysykkel://stations/1009"
+        }
+      },
+      {
+        "station_id": "YOS:Station:1023",
+        "name": "Professor Aschehougs plass",
+        "lat": 59.9147672,
+        "lon": 10.740971,
+        "address": "Professor Aschehougs plass",
+        "cross_street": "ved Kristian IVs gate",
+        "is_virtual_station": false,
+        "capacity": 15,
+        "rental_uris": {
+          "android": "oslobysykkel://stations/1023",
+          "ios": "oslobysykkel://stations/1023"
+        }
+      },
+      {
+        "station_id": "YOS:Station:1101",
+        "name": "Stortingstunnelen",
+        "lat": 59.91065301806209,
+        "lon": 10.737365277561025,
+        "address": "Rådhusgata 34",
+        "cross_street": "langs Rådhusgata",
+        "is_virtual_station": false,
+        "capacity": 24,
+        "rental_uris": {
+          "android": "oslobysykkel://stations/1101",
+          "ios": "oslobysykkel://stations/1101"
+        }
+      }
+    ]
+  }
+}

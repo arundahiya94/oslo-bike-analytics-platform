@@ -1,0 +1,16 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "scripts", "dashboard"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+builtins = ["dbutils", "spark"]
+src = ["src", "scripts", "dashboard"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Notebook cells import where they are used.
+"notebooks/*" = ["E402", "I001", "F821"]
