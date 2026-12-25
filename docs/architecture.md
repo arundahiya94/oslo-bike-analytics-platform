@@ -6,30 +6,34 @@ in more detail.
 ```mermaid
 flowchart TB
     E[Entur GBFS v2]
-    subgraph DB[Databricks Free Edition job, hourly]
-        direction LR
-        T1[01_ingest_bronze] --> T2[02_silver] --> T3[03_load_snowflake]
-    end
-    subgraph UC[Unity Catalog]
+    CSV[Trip CSV files]
+    subgraph DB[Databricks Free Edition, Unity Catalog]
         L[(landing volume)]
-        BR[(bronze)]
-        SI[(silver)]
-        CK[(checkpoints volume)]
+        BR[(bronze Delta tables)]
+        SI[(silver Delta tables)]
     end
     subgraph SF[Snowflake]
-        RAW[(RAW)] --> STG[STAGING views] --> CORE[CORE] --> MARTS[MARTS]
+        RAW[(RAW)] -->|dbt, run locally| STG[STAGING views] --> CORE[CORE] --> MARTS[MARTS]
     end
-    E --> T1
-    E -.->|fallback: poll_and_upload.py| L
-    T1 --> L --> BR
-    T2 --> SI
-    T3 --> RAW
-    DBT[dbt, run locally] --> STG
+
+    E -->|01_ingest_bronze polls, every job run| L
+    E -.->|only if Databricks cannot reach Entur:<br>poll_and_upload.py on your machine| L
+    CSV -->|uploaded by hand| L
+    L -->|01_ingest_bronze, or 04_load_trips| BR
+    BR -->|02_silver, or 04_load_trips| SI
+    SI -->|03_load_snowflake, or 04_load_trips| RAW
+
     MARTS --> SNAP[(Parquet snapshot)]
-    MARTS --> APP[Streamlit]
+    MARTS --> APP[Streamlit dashboard]
     SNAP --> APP
-    E --> APP
+    E -->|live map only, not stored| APP
 ```
+
+The hourly job runs `01_ingest_bronze`, `02_silver` and `03_load_snowflake` in that order. `04_load_trips` is run by
+hand. Each streaming step records its progress in the `checkpoints` volume, so a rerun picks up only new data.
+
+The live map reads Entur directly so that it shows the current state. That read is separate from the pipeline's
+own polling, which is what gets stored.
 
 ## Decisions
 

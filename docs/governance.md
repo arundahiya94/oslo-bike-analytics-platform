@@ -17,6 +17,8 @@ hosted dashboard, create a separate user that holds only `OSLO_REPORTER`.
 
 - The GBFS feeds used here describe **stations**: location, capacity and counts of bikes and docks. They contain
   **no personal data**.
+- The Databricks trip history (`databricks/data/trips/`, not committed) has ride times and stations, with no
+  rider identifier. A three-ride sample is committed as a test fixture.
 - The historical trip files under `gcp/data/` hold trip times, durations and start and end stations, with no user
   or bike identifier.
 

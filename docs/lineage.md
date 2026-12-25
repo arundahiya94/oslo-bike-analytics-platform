@@ -16,6 +16,9 @@ flowchart LR
     DS --> MD
     MH --> APP[dashboard]
     MD --> APP
+    TC[Trip CSV files] --> B3[bronze_trips] --> S3[silver_trips] --> R3[RAW.TRIPS]
+    B3 --> X
+    R3 --> T3[stg_trips] --> FT[fct_trips] --> MT[mart_station_demand_hourly] --> APP
 ```
 
 ## Tracing a row

@@ -20,10 +20,12 @@ flowchart LR
     S -->|Snowflake Spark Connector| R[(Snowflake RAW)]
     R -->|dbt| M[(staging, core, marts)]
     M --> D[Streamlit dashboard]
+    H[Trip CSV files] -->|upload| V
     E -->|live page| D
 ```
 
-A scheduled Databricks job runs the steps from the poller to the connector as a micro-batch. dbt and the
+A scheduled Databricks job runs the steps from the poller to the connector as a micro-batch. Trip history is
+loaded separately by hand. dbt and the
 dashboard run outside Databricks.
 
 ### GCP version
@@ -82,7 +84,7 @@ Databricks version. Every figure here comes from a committed file or stays TBD.
 | Part | How it has been checked |
 |---|---|
 | Entur feeds, poller | Run locally against the live feed |
-| Parsing, validation, de-duplication | Unit tests on local Spark |
+| Parsing, validation, de-duplication (live feeds and trips) | Unit tests on local Spark |
 | Dashboard live page | Run locally against the live feed |
 | Dashboard history pages | Automated tests with synthetic rows |
 | Bronze stream and Delta MERGE | Test written; it runs on Linux (CI) and has not run yet |

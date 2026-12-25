@@ -10,7 +10,7 @@ dbt and shown in a Streamlit dashboard. Built in December 2026.
 | Path | Contents |
 |---|---|
 | `src/oslo_bikes/` | Poller, bronze, silver, Snowflake load |
-| `notebooks/` | Connectivity probe and the three job tasks |
+| `notebooks/` | Connectivity probe, the three job tasks, the trip history load |
 | `databricks.yml` | Asset bundle: the scheduled job |
 | `scripts/` | Fallback uploader, dbt benchmark, snapshot export |
 | `snowflake/setup.sql` | Warehouse, resource monitor, tables, roles, users |
@@ -25,7 +25,7 @@ dbt and shown in a Streamlit dashboard. Built in December 2026.
 | Landing | volume `landing/<feed>/YYYY/MM/DD/*.json` | One file per fetch |
 | Bronze | `bronze_station_status`, `bronze_station_information` | Raw payload and ingestion time, partitioned by date |
 | Silver | `silver_station_status`, `silver_stations`, `silver_rejects` | Typed; one row per station and report time |
-| RAW | `OSLO.RAW.STATION_STATUS`, `OSLO.RAW.STATION_INFORMATION` | Appended, at least once |
+| RAW | `OSLO.RAW.STATION_STATUS`, `OSLO.RAW.STATION_INFORMATION`, `OSLO.RAW.TRIPS` | Appended, at least once |
 | Models | `STAGING`, `CORE`, `MARTS` | Built by dbt, de-duplicated |
 
 ## Run the tests (no accounts)
@@ -100,7 +100,26 @@ databricks bundle run oslo_bikes_pipeline
 
 The hourly schedule is deployed paused. Unpause it in the Jobs page once a manual run succeeds.
 
-### 5. dbt
+### 5. Trip history (one-off)
+
+Download the monthly trip CSV files from Oslo City Bike's open data pages into `data/trips/` (ignored by git),
+then upload them to the landing volume and run `notebooks/04_load_trips`:
+
+```bash
+databricks fs cp --recursive data/trips dbfs:/Volumes/workspace/oslo_bikes/landing/trips
+```
+
+The volume exists once any pipeline notebook has run. Files are read once by name, so upload an updated month
+under a new name; rides already loaded are not duplicated.
+
+| Layer | Trip tables |
+|---|---|
+| Bronze / silver | `bronze_trips` (all columns as text), `silver_trips` (typed, one row per ride) |
+| Models | `stg_trips`, `fct_trips`, `mart_station_demand_hourly` |
+
+Trips show demand (departures, arrivals, net flow). They do not show how many bikes a station held.
+
+### 6. dbt
 
 dbt does not read `.env` itself. Export it first, then build.
 
@@ -118,25 +137,27 @@ dbt source freshness --profiles-dir .
 dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir .
 ```
 
-### 6. Benchmark
+### 7. Benchmark
 
-Let the job run for a few days, so there is data on both sides of the cutoff. Then, with `.env` filled in and
+For `status`, let the job run for a few days first, so there is data on both sides of the cutoff. With `.env` filled in and
 dbt on the path (or `DBT_EXECUTABLE` set):
 
 ```bash
-python scripts/benchmark_dbt.py --repeats 5 --delta-hours 24
+python scripts/benchmark_dbt.py --dataset status --repeats 5   # live snapshots, newest 24 hours as new data
+python scripts/benchmark_dbt.py --dataset trips --repeats 5    # trip history, newest 7 days of rides as new data
 ```
 
 See [docs/benchmarks](../docs/benchmarks/README.md) for the method and output files.
 
-### 7. Dashboard
+### 8. Dashboard
 
 ```bash
 python scripts/export_snapshot.py      # optional: keeps the app working without Snowflake
 streamlit run dashboard/app.py
 ```
 
-The live page needs no account. The other pages read a snapshot if one exists, otherwise Snowflake. To host it on
+The live page needs no account. The other pages read a snapshot if one exists, otherwise Snowflake. Without
+either, the Trips page computes from the files in `data/trips/` and says so. To host it on
 [Streamlit Community Cloud](https://share.streamlit.io), set the main file to `databricks/dashboard/app.py`.
 
 ## Fallback if Databricks cannot reach Entur
@@ -170,6 +191,8 @@ confirm writes in your workspace).
 
 ## Known limits of the design
 
+- The incremental trip fact re-reads the last 3 days of rides (`trip_lookback_days`) plus anything loaded since
+  the previous run.
 - The incremental fact re-reads the last 3 hours (`lookback_hours`). Data that arrives later than that, such as a
   delayed fallback upload, needs `dbt build --full-refresh`.
 - Availability and uptime are shares of observed snapshots, so gaps in polling are not counted as downtime.
