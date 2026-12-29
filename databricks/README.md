@@ -3,7 +3,8 @@
 GBFS to Delta bronze and silver on Databricks, on to Snowflake with the Snowflake Spark Connector, modelled with
 dbt and shown in a Streamlit dashboard. Built in December 2026.
 
-> **Status:** not yet run on Databricks or Snowflake. See the [root README](../README.md#notes-on-honesty).
+> **Status:** bronze and silver have run by hand on Databricks Free Edition ([output](../docs/runs/2026-12-databricks-first-run.md)). Snowflake, dbt and
+> the scheduled job have not run. See the [root README](../README.md#notes-on-honesty).
 
 ## Folder structure
 

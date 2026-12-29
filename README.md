@@ -81,16 +81,18 @@ Databricks version. Every figure here comes from a committed file or stays TBD.
 - The Databricks version was re-built in December 2026, after the GCP version.
 - It is a **scheduled micro-batch** (`Trigger.AvailableNow`), not an always-on stream. Databricks serverless
   compute does not support continuous or processing-time triggers.
-- **Not yet run on Databricks or Snowflake.** No cloud run has happened so far.
+- **Partly run on Databricks:** bronze and silver ran by hand on Free Edition in December 2026
+  ([recorded output](docs/runs/2026-12-databricks-first-run.md)). The scheduled job, the Snowflake load and dbt have not run.
 
 | Part | How it has been checked |
 |---|---|
 | Entur feeds, poller | Run locally against the live feed |
 | Parsing, validation, de-duplication (live feeds and trips) | Unit tests on local Spark |
 | Dashboard | Run locally on the trip files and the live feed; calculations have unit tests |
-| Bronze stream and Delta MERGE | Test on local Delta tables, run in CI on Linux; not run on Databricks |
+| Bronze stream and Delta MERGE | CI tests, and a manual run on Databricks: 10 status readings, 2,510 silver rows, 0 rejects ([output](docs/runs/2026-12-databricks-first-run.md)) |
 | dbt models | `dbt parse` only |
-| Notebooks, job definition, Snowflake setup and load, benchmark script | Not run |
+| Notebooks | Probe, bronze and silver run by hand; the Snowflake load and trip load not run |
+| Job definition, Snowflake setup and load, benchmark script | Not run |
 
 - The GCP code was moved into `gcp/` unchanged and was not re-run.
 

@@ -71,7 +71,7 @@ st.table(
         "Where it has run": [
             "Local machine",
             "Tests, locally and in CI",
-            "Not run yet",
+            "Bronze and silver run by hand; job not deployed",
             "Not run yet (dbt parse only)",
             "Not run yet",
         ],
