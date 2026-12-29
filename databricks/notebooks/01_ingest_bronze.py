@@ -30,9 +30,14 @@ if polls > 0:
 
 # COMMAND ----------
 
+# Count the table itself: stream progress on serverless can report no row count.
+def row_count(table):
+    return spark.read.table(table).count() if spark.catalog.tableExists(table) else 0
+
+
 for feed in FEEDS:
-    query = bronze.run_bronze(
-        spark, config, feed, processing_time=dbutils.widgets.get("processing_time") or None
-    )
-    rows = sum(progress["numInputRows"] for progress in query.recentProgress)
-    print(f"{config.bronze_table(feed)}: {rows} new rows")
+    table = config.bronze_table(feed)
+    before = row_count(table)
+    bronze.run_bronze(spark, config, feed, processing_time=dbutils.widgets.get("processing_time") or None)
+    total = row_count(table)
+    print(f"{table}: {total - before} new rows, {total} in total")
